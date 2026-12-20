@@ -11,7 +11,7 @@
 
 ## Зависности
 
-Нема.
+Нема. SMENA.
 
 ## Acceptance Criteria
 
