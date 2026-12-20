@@ -167,7 +167,7 @@ return [
     'remember_me' => 'Remember me',
     'forgot_password' => 'Forgot password?',
     'sign_in' => 'Sign in',
-    'credentials_mismatch' => 'The user does not exist or the email and password do not match.',
+    'credentials_mismatch' => 'The entered email or password is incorrect.',
 
     'calendar' => 'Calendar',
     'schedule' => 'Schedule',
