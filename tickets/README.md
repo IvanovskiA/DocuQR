@@ -56,3 +56,5 @@ Token, споделување, QR, verify и dashboard.
 10. [10 Throttle на verify](qr-verifikacija/10-verify-throttle.md)
 11. [11 API verify](qr-verifikacija/11-api-verify.md)
 12. [12 Dashboard со реални документи](qr-verifikacija/12-dashboard-realni-dokumenti.md)
+
+My first local change to the DocuQR project.
