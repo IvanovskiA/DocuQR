@@ -89,4 +89,13 @@ class UserController extends Controller
             ->route('gentelella.user_management')
             ->with('status', __('titles.user_updated'));
     }
+
+    public function destroy(User $user): RedirectResponse
+    {
+        $user->delete();
+
+        return redirect()
+            ->route('gentelella.user_management')
+            ->with('status', __('titles.user_deleted'));
+    }
 }
