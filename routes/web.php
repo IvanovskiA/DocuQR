@@ -60,5 +60,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/user_management', [UserController::class, 'index'])->name('gentelella.user_management');
         Route::post('/user_management', [UserController::class, 'store'])->name('gentelella.user_management.store');
         Route::put('/user_management/{user}', [UserController::class, 'update'])->name('gentelella.user_management.update');
+        Route::delete('/user_management/{user}', [UserController::class, 'destroy'])->name('gentelella.user_management.destroy');
     });
 });

@@ -90,21 +90,34 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
                 <td>{{ $user->role === 'admin' ? __('titles.admin') : __('titles.user') }}</td>
                 <td style="font-size:12.5px;color:var(--text-muted)">{{ optional($user->created_at)->format('d.m.Y') }}</td>
                 <td>
-                  <button
-                    type="button"
-                    class="row-btn users-edit-btn"
-                    data-edit-user
-                    data-id="{{ $user->id }}"
-                    data-first-name="{{ $firstName }}"
-                    data-last-name="{{ $lastName }}"
-                    data-email="{{ $user->email }}"
-                    data-role="{{ $user->role }}"
-                    data-action="{{ route('gentelella.user_management.update', $user) }}"
-                    aria-label="{{ __('titles.edit') }} {{ $user->name }}"
-                    title="{{ __('titles.edit') }}"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 3l5 5-12 12H4v-5z"/></svg>
-                  </button>
+                  <div class="users-row-actions">
+                    <button
+                      type="button"
+                      class="row-btn users-edit-btn"
+                      data-edit-user
+                      data-id="{{ $user->id }}"
+                      data-first-name="{{ $firstName }}"
+                      data-last-name="{{ $lastName }}"
+                      data-email="{{ $user->email }}"
+                      data-role="{{ $user->role }}"
+                      data-action="{{ route('gentelella.user_management.update', $user) }}"
+                      aria-label="{{ __('titles.edit') }} {{ $user->name }}"
+                      title="{{ __('titles.edit') }}"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 3l5 5-12 12H4v-5z"/></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="row-btn users-delete-btn"
+                      data-delete-user
+                      data-name="{{ $user->name }}"
+                      data-action="{{ route('gentelella.user_management.destroy', $user) }}"
+                      aria-label="{{ __('titles.delete') }} {{ $user->name }}"
+                      title="{{ __('titles.delete') }}"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M8 7l1 12h6l1-12"/></svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
             @empty
@@ -216,6 +229,26 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
     </form>
   </div>
 </div>
+
+<div class="modal-backdrop" id="delete-user-modal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-user-title">
+    <div class="modal-header">
+      <h2 class="modal-title" id="delete-user-title">{{ __('titles.delete_user_title') }}</h2>
+      <button type="button" class="modal-close" id="delete-user-close" aria-label="{{ __('titles.cancel') }}">×</button>
+    </div>
+    <form method="POST" id="delete-user-form" action="#">
+      @csrf
+      @method('DELETE')
+      <div class="modal-body">
+        <p id="delete-user-body">{{ __('titles.delete_user_body', ['name' => '']) }}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="delete-user-cancel">{{ __('titles.cancel') }}</button>
+        <button type="submit" class="btn btn-danger">{{ __('titles.delete') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -230,6 +263,12 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
         var editForm = document.getElementById('edit-user-form');
         var editCloseBtn = document.getElementById('edit-user-close');
         var editCancelBtn = document.getElementById('edit-user-cancel');
+        var deleteModal = document.getElementById('delete-user-modal');
+        var deleteForm = document.getElementById('delete-user-form');
+        var deleteBody = document.getElementById('delete-user-body');
+        var deleteCloseBtn = document.getElementById('delete-user-close');
+        var deleteCancelBtn = document.getElementById('delete-user-cancel');
+        var deleteBodyTemplate = @json(__('titles.delete_user_body', ['name' => ':name']));
         var search = document.getElementById('users-search');
         var roleFilter = document.getElementById('filter-role');
 
@@ -262,6 +301,19 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
           editModal.hidden = true;
         }
 
+        function openDeleteModal(button) {
+          deleteForm.action = button.dataset.action;
+          deleteBody.textContent = deleteBodyTemplate.replace(':name', button.dataset.name || '');
+          deleteModal.hidden = false;
+          deleteModal.classList.add('show');
+          deleteCancelBtn.focus();
+        }
+
+        function closeDeleteModal() {
+          deleteModal.classList.remove('show');
+          deleteModal.hidden = true;
+        }
+
         function filterRows() {
           var query = (search.value || '').toLowerCase();
           var role = roleFilter.value;
@@ -289,9 +341,20 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
         editModal.addEventListener('click', function (event) {
           if (event.target === editModal) closeEditModal();
         });
+        document.querySelectorAll('[data-delete-user]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            openDeleteModal(button);
+          });
+        });
+        deleteCloseBtn.addEventListener('click', closeDeleteModal);
+        deleteCancelBtn.addEventListener('click', closeDeleteModal);
+        deleteModal.addEventListener('click', function (event) {
+          if (event.target === deleteModal) closeDeleteModal();
+        });
         document.addEventListener('keydown', function (event) {
           if (event.key !== 'Escape') return;
-          if (!editModal.hidden) closeEditModal();
+          if (!deleteModal.hidden) closeDeleteModal();
+          else if (!editModal.hidden) closeEditModal();
           else if (!modal.hidden) closeModal();
         });
         search.addEventListener('input', filterRows);

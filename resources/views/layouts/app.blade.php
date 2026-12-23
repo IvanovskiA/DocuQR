@@ -310,6 +310,29 @@
             width: 16px;
             height: 16px;
         }
+        .users-row-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .users-delete-btn {
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            color: #fff;
+            background: var(--red);
+            border: 1px solid var(--red);
+            border-radius: var(--radius-sm);
+        }
+        .users-delete-btn:hover {
+            color: #fff;
+            background: #a82b2b;
+            border-color: #a82b2b;
+        }
+        .users-delete-btn svg {
+            width: 16px;
+            height: 16px;
+        }
         .modal-form-help {
             color: var(--text-muted);
             font-size: 12px;
