@@ -39,6 +39,13 @@ data-shell="admin" data-page="user_management" data-breadcrumb="Home > User mana
     <div class="users-flash" role="status">{{ session('status') }}</div>
   @endif
 
+  @if (session('error'))
+    <div class="alert alert-error" role="alert">
+      <svg class="alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4v5M8 11v.01"/></svg>
+      <div class="alert-body">{{ session('error') }}</div>
+    </div>
+  @endif
+
   <div class="row col-3" style="margin-bottom:16px">
     <div class="card"><div class="stat"><div class="stat-icon teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg></div><div class="stat-content"><div class="stat-label">{{ __('titles.total_users_stat') }}</div><div class="stat-value-row"><span class="stat-value">{{ $totalUsers }}</span></div></div></div></div>
     <div class="card"><div class="stat"><div class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1l3 6 6 .9-4.5 4.4 1 6.7L12 16l-5.5 3 1-6.7L3 7.9 9 7z"/></svg></div><div class="stat-content"><div class="stat-label">{{ __('titles.admins') }}</div><div class="stat-value-row"><span class="stat-value">{{ $adminCount }}</span></div></div></div></div>

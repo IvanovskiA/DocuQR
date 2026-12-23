@@ -92,6 +92,14 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
+        $adminCount = User::query()->where('role', 'admin')->count();
+
+        if ($user->role === 'admin' && $adminCount <= 1) {
+            return redirect()
+                ->route('gentelella.user_management')
+                ->with('error', __('titles.last_admin_cannot_delete'));
+        }
+
         $user->delete();
 
         return redirect()

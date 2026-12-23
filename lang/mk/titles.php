@@ -99,6 +99,7 @@ return [
     'delete_user_title' => 'Избриши корисник?',
     'delete_user_body' => 'Корисникот :name ќе биде избришан и нема да може да се најави.',
     'user_deleted' => 'Корисникот е избришан.',
+    'last_admin_cannot_delete' => 'Последниот администратор не може да се избрише.',
     'password_optional' => 'Остави празно за да остане истата лозинка.',
     'first_name_required' => 'Внесете име.',
     'last_name_required' => 'Внесете презиме.',

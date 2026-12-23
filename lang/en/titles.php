@@ -99,6 +99,7 @@ return [
     'delete_user_title' => 'Delete user?',
     'delete_user_body' => 'The user :name will be deleted and will no longer be able to sign in.',
     'user_deleted' => 'The user has been deleted.',
+    'last_admin_cannot_delete' => 'The last administrator cannot be deleted.',
     'password_optional' => 'Leave blank to keep the current password.',
     'first_name_required' => 'Enter a first name.',
     'last_name_required' => 'Enter a last name.',
