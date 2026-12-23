@@ -179,6 +179,7 @@ return [
     'reset_password_subtitle' => 'Внесете нова лозинка и потврдете ја.',
     'new_password' => 'Нова лозинка',
     'reset_token_invalid' => 'Линкот не е валиден или е истечен.',
+    'password_reset_success' => 'Лозинката е променета. Најавете се со новата лозинка.',
     'sign_in' => 'Најава',
     'credentials_mismatch' => 'Внесената е-пошта или лозинка е неточна.',
 

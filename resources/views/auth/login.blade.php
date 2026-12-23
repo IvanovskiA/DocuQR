@@ -24,6 +24,10 @@
       <div class="auth-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
+    @if (session('status'))
+      <div class="auth-success" role="status">{{ session('status') }}</div>
+    @endif
+
     <form method="POST" action="{{ route('login') }}">
       @csrf
       <div class="form-group">

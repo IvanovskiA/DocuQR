@@ -179,6 +179,7 @@ return [
     'reset_password_subtitle' => 'Enter a new password and confirm it.',
     'new_password' => 'New password',
     'reset_token_invalid' => 'This reset link is invalid or has expired.',
+    'password_reset_success' => 'Your password has been changed. Sign in with the new password.',
     'sign_in' => 'Sign in',
     'credentials_mismatch' => 'The entered email or password is incorrect.',
 

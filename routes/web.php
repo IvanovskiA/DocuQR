@@ -20,6 +20,7 @@ Route::view('/coming_soon', 'gentelella.coming_soon')->name('gentelella.coming_s
 Route::view('/forgot_password', 'auth.forgot_password')->name('gentelella.forgot_password');
 Route::post('/forgot_password', [ForgotPasswordController::class, 'store']);
 Route::get('/reset_password/{token}', [ResetPasswordController::class, 'create']);
+Route::post('/reset_password', [ResetPasswordController::class, 'store']);
 Route::view('/landing', 'gentelella.landing')->name('gentelella.landing');
 Route::view('/maintenance', 'gentelella.maintenance')->name('gentelella.maintenance');
 Route::view('/offline', 'gentelella.offline')->name('gentelella.offline');
