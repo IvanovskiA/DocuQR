@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\UserController;
@@ -16,6 +18,8 @@ Route::middleware('guest')->group(function () {
 
 Route::view('/coming_soon', 'gentelella.coming_soon')->name('gentelella.coming_soon');
 Route::view('/forgot_password', 'auth.forgot_password')->name('gentelella.forgot_password');
+Route::post('/forgot_password', [ForgotPasswordController::class, 'store']);
+Route::get('/reset_password/{token}', [ResetPasswordController::class, 'create']);
 Route::view('/landing', 'gentelella.landing')->name('gentelella.landing');
 Route::view('/maintenance', 'gentelella.maintenance')->name('gentelella.maintenance');
 Route::view('/offline', 'gentelella.offline')->name('gentelella.offline');
