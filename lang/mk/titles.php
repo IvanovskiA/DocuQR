@@ -158,6 +158,7 @@ return [
     'change_password' => 'Промени лозинка',
     'confirm_password' => 'Потврди ја лозинката',
     'passwords_mismatch' => 'Лозинките не се совпаѓаат.',
+    'password_required_with' => 'Пополнете ги двете полиња за лозинка.',
     'phone' => 'Телефон',
     'administrator' => 'Администратор',
     'bio' => 'Биографија',

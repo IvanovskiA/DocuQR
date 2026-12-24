@@ -158,6 +158,7 @@ return [
     'change_password' => 'Change password',
     'confirm_password' => 'Confirm password',
     'passwords_mismatch' => 'The passwords do not match.',
+    'password_required_with' => 'Fill in both password fields.',
     'phone' => 'Phone',
     'administrator' => 'Administrator',
     'bio' => 'Bio',

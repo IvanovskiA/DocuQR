@@ -80,12 +80,12 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="password">{{ __('titles.change_password') }}</label>
-              <input type="password" id="password" name="password" class="form-control" autocomplete="new-password">
+              <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password">
             </div>
             <div class="form-group">
               <label class="form-label" for="password_confirmation">{{ __('titles.confirm_password') }}</label>
-              <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" autocomplete="new-password">
-              <div class="profile-form-error" id="password-match-error" hidden>{{ __('titles.passwords_mismatch') }}</div>
+              <input type="password" id="password_confirmation" name="password_confirmation" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password">
+              <div class="profile-form-error" id="password-match-error" @if (! $errors->has('password')) hidden @endif>{{ $errors->first('password') ?: __('titles.passwords_mismatch') }}</div>
             </div>
           </div>
 
@@ -116,6 +116,8 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
         var password = document.getElementById('password');
         var confirmation = document.getElementById('password_confirmation');
         var error = document.getElementById('password-match-error');
+        var mismatchMessage = @json(__('titles.passwords_mismatch'));
+        var minMessage = @json(__('titles.password_min'));
 
         function passwordsMatch() {
           return password.value === confirmation.value;
@@ -129,11 +131,19 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
         }
 
         function showMatchState() {
-          var mismatch = (password.value !== '' || confirmation.value !== '') && !passwordsMatch();
-          confirmation.classList.toggle('is-invalid', mismatch);
-          password.classList.toggle('is-invalid', mismatch);
-          error.hidden = !mismatch;
-          return !mismatch;
+          var filled = password.value !== '' || confirmation.value !== '';
+          var mismatch = filled && !passwordsMatch();
+          var tooShort = filled && passwordsMatch() && password.value.length < 8;
+          var invalid = mismatch || tooShort;
+          confirmation.classList.toggle('is-invalid', invalid);
+          password.classList.toggle('is-invalid', invalid);
+          if (mismatch) {
+            error.textContent = mismatchMessage;
+          } else if (tooShort) {
+            error.textContent = minMessage;
+          }
+          error.hidden = !invalid;
+          return !invalid;
         }
 
         fullName.addEventListener('input', showNameState);
