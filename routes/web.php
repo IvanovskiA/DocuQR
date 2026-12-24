@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,7 +54,8 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/other_charts', '/dashboard');
     Route::view('/pricing_tables', 'gentelella.pricing_tables')->name('gentelella.pricing_tables');
     Route::view('/product_detail', 'gentelella.product_detail')->name('gentelella.product_detail');
-    Route::view('/profile', 'gentelella.profile')->name('gentelella.profile');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('gentelella.profile');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('gentelella.profile.update');
     Route::view('/settings', 'gentelella.settings')->name('gentelella.settings');
     Route::view('/tables', 'gentelella.tables')->name('gentelella.tables');
 

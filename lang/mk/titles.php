@@ -146,6 +146,7 @@ return [
     'account' => 'Сметка',
     'your_profile' => 'Вашиот профил',
     'save_changes' => 'Зачувај промени',
+    'profile_updated' => 'Профилот е зачуван.',
     'change_avatar' => 'Промени аватар',
     'personal_information' => 'Лични податоци',
     'personal_information_desc' => 'Ажурирајте го името, е-поштата и контакт податоците.',

@@ -34,6 +34,10 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
     </div>
   </div>
 
+  @if (session('status'))
+    <div class="users-flash" role="status">{{ session('status') }}</div>
+  @endif
+
   <div class="row col-4-8">
     <!-- Profile summary -->
     <div class="card" style="display:flex;align-items:center;justify-content:center;height:100%">
@@ -56,16 +60,20 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
         </div>
       </div>
       <div class="card-body">
-        <form id="profile-form" novalidate data-reset-on-submit="false">
+        <form id="profile-form" method="POST" action="{{ route('gentelella.profile.update') }}" novalidate data-reset-on-submit="false">
+          @csrf
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="fullName">{{ __('titles.full_name') }} <span class="required">*</span></label>
-              <input type="text" id="fullName" name="name" class="form-control" value="{{ $profileName }}" required>
-              <div class="profile-form-error" id="full-name-error" hidden>{{ __('titles.full_name_required') }}</div>
+              <input type="text" id="fullName" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $profileName) }}" required>
+              <div class="profile-form-error" id="full-name-error" @if (! $errors->has('name')) hidden @endif>{{ $errors->first('name') ?: __('titles.full_name_required') }}</div>
             </div>
             <div class="form-group">
               <label class="form-label" for="email2">{{ __('titles.email') }} <span class="required">*</span></label>
-              <input type="email" id="email2" name="email" class="form-control" value="{{ $profileUser?->email }}">
+              <input type="email" id="email2" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $profileUser?->email) }}">
+              @error('email')
+                <div class="profile-form-error">{{ $message }}</div>
+              @enderror
             </div>
           </div>
 
@@ -132,13 +140,15 @@ data-shell="admin" data-page="profile" data-breadcrumb="Home > Profile"
         password.addEventListener('input', showMatchState);
         confirmation.addEventListener('input', showMatchState);
         form.addEventListener('submit', function (event) {
-          event.preventDefault();
           var nameOk = showNameState();
           var passwordsOk = showMatchState();
-          if (!nameOk) {
-            fullName.focus();
-          } else if (!passwordsOk) {
-            confirmation.focus();
+          if (!nameOk || !passwordsOk) {
+            event.preventDefault();
+            if (!nameOk) {
+              fullName.focus();
+            } else {
+              confirmation.focus();
+            }
           }
         });
       })();

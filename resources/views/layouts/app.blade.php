@@ -346,6 +346,16 @@
         .profile-form-error[hidden] {
             display: none !important;
         }
+        .tb-user-name {
+            max-width: 160px;
+            margin-inline-start: 8px;
+            overflow: hidden;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     </style>
     <script type="application/json" id="gentelella-shell-config">
         {!! json_encode([

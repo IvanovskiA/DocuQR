@@ -146,6 +146,7 @@ return [
     'account' => 'Account',
     'your_profile' => 'Your profile',
     'save_changes' => 'Save changes',
+    'profile_updated' => 'Profile saved.',
     'change_avatar' => 'Change avatar',
     'personal_information' => 'Personal information',
     'personal_information_desc' => 'Update your name, email, and contact details.',
