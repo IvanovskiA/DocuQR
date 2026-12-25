@@ -1,21 +1,27 @@
 ---
 name: DocuQR Laravel план
-overview: "Нов Laravel систем на Docker (Linux): прикачување документ, SHA-256 и timestamp во PostgreSQL, фајл во приватен MinIO bucket. QR кон /verify/{token} се генерира по барање од отворен документ и се споделува како линк."
+overview: "Нов Laravel систем на Docker (Linux): прикачување документ, SHA-256, RFC 3161 временски печат од TSA и атестација на сертификатот. Фајлот, .tsr и сертификатскиот синџир се во приватен MinIO bucket. QR кон /verify/{token} се генерира по барање и ја покажува потврдата."
 todos:
   - id: docker-stack
-    content: "Docker Compose: Nginx, PHP 8.3 Laravel, PostgreSQL 16, MinIO + иницијализација на приватен bucket docuqr"
+    content: "Docker Compose: Nginx, PHP 8.3 Laravel со openssl и CA bundle, PostgreSQL 16, MinIO + приватен bucket docuqr"
     status: pending
   - id: laravel-skeleton
-    content: Laravel 12, S3 disk кон MinIO, миграции за users, documents, verification_events
+    content: Laravel 12, S3 disk кон MinIO, миграции за users, documents, document_timestamps, document_attestations, verification_events
     status: pending
   - id: document-flow
-    content: DocumentService, IntegrityChecker, upload/verify/file рути, генерирање QR по барање и споделив линк
+    content: DocumentService, SHA-256, RFC 3161 .tsq/.tsr, IntegrityChecker, upload/verify/file рути, QR по барање
+    status: pending
+  - id: rfc3161-stamp
+    content: "По upload: openssl ts query кон TSA_URL, зачувување на .tsr и cert chain во MinIO, метаподатоци во document_timestamps"
+    status: pending
+  - id: attestation
+    content: "Атестација: валиден .tsr потпис, совпаѓање со SHA-256, доверлив CA, сертификатот не е истечен ни отповикан (CRL/OCSP)"
     status: pending
   - id: blade-ui
-    content: "Blade: login, архива и прикачување, детал со Генерирај QR, CRUD корисници само за admin, јавна verify страница"
+    content: "Blade: login, архива и прикачување, детал со Генерирај QR, CRUD корисници само за admin, јавна verify страница со статус на печат и атестација"
     status: pending
   - id: archive-dashboards
-    content: "Dashboard и Charts страниците ги прикажуваат архивата, прикачувањата, QR, верификациите и интегритетот"
+    content: "Dashboard и Charts страниците ги прикажуваат архивата, прикачувањата, QR, верификациите, интегритетот и атестацијата"
     status: completed
 isProject: false
 ---
@@ -42,8 +48,17 @@ Object storage: **MinIO**.
 Споделувањето е линкот и работи и без QR слика. „Сподели линк“ го копира `/verify/{token}` и го создава токенот ако уште не постои. До QR има поле со URL и копче „Копирај линк“, плус преземање на QR SVG како фајл за прилог.
 **Ана го копира линкот и го праќа во порака. Примачот го отвора во прелистувач и го гледа документот. QR сликата е опционална.**
 
-Фајлот се чита еднаш: се брои SHA-256, па истите бајти одат во MinIO. Во PostgreSQL се пишуваат метаподатоците и `created_at`.
-**PDF од 120 KB добива `sha256_hash = a1b2...64 хекса` и `created_at = 2026-12-12 21:09:00+01`.**
+Фајлот се чита еднаш: се брои SHA-256, па истите бајти одат во MinIO. `created_at` е локалното време на редот во PostgreSQL. Криптографското време доаѓа од RFC 3161 печат, не од тој часовник.
+**PDF од 120 KB добива `sha256_hash = a1b2...64 хекса` и `created_at = 2026-12-12 21:09:00+01`. `tsa_timestamp` е времето што го потпишал TSA, на пример `2026-12-12 20:09:03Z`.**
+
+RFC 3161 (Time-Stamp Protocol): по SHA-256, Laravel прави Time-Stamp Query (`.tsq`) со `openssl ts` и го праќа до TSA (Time Stamping Authority). TSA враќа дигитално потпишан токен (`.tsr`). Токенот и сертификатскиот синџир се чуваат во MinIO. Во база одат `tsa_url`, `tsa_timestamp`, `tsr_storage_key` и `cert_chain_storage_key`.
+**Ана качува `договор.pdf`. Backend праќа `.tsq` со хешот `a1b2...` на `TSA_URL`. Одговорот `.tsr` се запишува како `timestamps/2026/12/<uuid>.tsr`. Без успешен `.tsr` нема ред во `documents`.**
+
+TSA адресата е конфигурабилна преку `.env`, за развојот да користи FreeTSA или DigiCert, а продукцијата друга доверлива TSA, без промена на код.
+**`TSA_URL=https://freetsa.org/tsr` локално. На сервер се менува само `.env`, на пример кон DigiCert TSA.**
+
+Атестација (Attestation) е потврда на тој печат. Се прави по добивање на `.tsr` и повторно при секое отворање на `/verify/{token}`. Потврдата е валидна само ако потписот на `.tsr` е точен, внатрешниот отпечаток е истиот SHA-256 на документот, а сертификатот на TSA е издаден од доверлив CA и во моментот на потпишувањето не е истечен ни отповикан (CRL или OCSP).
+**Ако `.tsr` одговара на `договор.pdf` и сертификатот е доверлив, `attestation_status=valid`. Ако некој го замени PDF-от, истата проверка дава `invalid`.**
 
 Bucket-от е приватен. Преземањето оди само низ Laravel.
 **Директен MinIO URL без потпис враќа 403. Најавен корисник го презема преку `GET /documents/{id}/file`. Откако постои token, `GET /files/{token}` го стримува истиот PDF за секој што го има линкот.**
@@ -77,7 +92,10 @@ QR: пакет `simplesoftwareio/simple-qrcode`, SVG, само ако `token` н
 ```mermaid
 erDiagram
   users ||--o{ documents : uploaded
+  documents ||--|| document_timestamps : stamped
+  documents ||--o{ document_attestations : attested
   documents ||--o{ verification_events : logs
+  verification_events ||--o| document_attestations : checks
 
   users {
     bigint id PK
@@ -103,6 +121,28 @@ erDiagram
     timestamptz integrity_checked_at
     timestamptz created_at
     timestamptz updated_at
+  }
+
+  document_timestamps {
+    uuid id PK
+    uuid document_id FK
+    char sha256_hash
+    string tsr_storage_key
+    string cert_chain_storage_key
+    string tsa_url
+    timestamptz tsa_timestamp
+    string status
+    timestamptz created_at
+  }
+
+  document_attestations {
+    bigint id PK
+    uuid document_id FK
+    bigint verification_event_id FK
+    string attestation_status
+    timestamptz attestation_checked_at
+    jsonb result
+    timestamptz created_at
   }
 
   verification_events {
@@ -137,10 +177,10 @@ erDiagram
 - `size_bytes` bigint. Пример: `122880`.
 - `storage_disk` varchar(32) default `s3`. Пример: `s3`.
 - `storage_key` varchar(512). Пример: `documents/2026/12/3f1c2a44-9b0e-4d7a-8c11-0a9e6b2d4f10.pdf`.
-- `sha256_hash` char(64) not null. Пример: 64 хекса знаци.
+- `sha256_hash` char(64) not null. Пример: 64 хекса знаци. Овој отпечаток влегува во RFC 3161 `.tsq`.
 - `integrity_ok` boolean null. Пример: `true` по успешна повторна проверка.
 - `integrity_checked_at` timestamptz null. Пример: време на последен стрим-хеш.
-- `created_at` timestamptz — бараниот timestamp. Пример: моментот на успешна трансакција.
+- `created_at` timestamptz — локално време на редот, не криптографски печат. Пример: моментот на успешна трансакција.
 - `updated_at` timestamptz. Пример: се менува при `integrity_ok` и при прво создавање на `token`.
 
 Индекси: unique `token`; index (`user_id`, `created_at` desc);
@@ -157,11 +197,45 @@ erDiagram
 - `user_agent` text. Пример: `Mozilla/5.0 ...`.
 - `created_at` timestamptz. Пример: време на скенирање.
 
-MinIO (не е SQL): bucket `docuqr`, приватен, path = `storage_key`.
-**Објект `documents/2026/12/<uuid>.pdf`, content-type `application/pdf`.**
+Табела `document_timestamps` — еден RFC 3161 печат по документ. Бинарниот `.tsr` не е во база.
+**Еден PDF има еден ред: `tsa_timestamp=2026-12-12 20:09:03Z`, `tsr_storage_key=timestamps/2026/12/<uuid>.tsr`.**
 
-Трансакција при прикачување: прво `put` во MinIO, па ред во `documents`. Ако базата падне, се брише објектот (компензација). Ако MinIO падне, нема ред.
-**Неуспешен `INSERT` повикува `Storage::disk('s3')->delete($key)`.**
+- `id` uuid PK. Пример: нов UUID, различен од `documents.id`.
+- `document_id` uuid FK → `documents.id`, unique, cascade delete. Пример: еден печат по документ.
+- `sha256_hash` char(64) not null. Пример: истиот хеш што е испратен во `.tsq` и што стои во `documents.sha256_hash`.
+- `tsr_storage_key` varchar(512) not null. Пример: `timestamps/2026/12/3f1c2a44-9b0e-4d7a-8c11-0a9e6b2d4f10.tsr`.
+- `cert_chain_storage_key` varchar(512) not null. Пример: `timestamps/2026/12/3f1c2a44-9b0e-4d7a-8c11-0a9e6b2d4f10-chain.pem`.
+- `tsa_url` varchar(512) not null. Пример: вредноста на `TSA_URL` во моментот на печатот.
+- `tsa_timestamp` timestamptz not null. Пример: времето од потпишаниот `.tsr`, не `documents.created_at`.
+- `status` varchar(32) not null. Пример: `stamped`.
+- `created_at` timestamptz. Пример: кога Laravel го зачувал токенот.
+
+Табела `document_attestations` — секоја потврда на печатот и на сертификатот. Првата е веднаш по upload. Секој `/verify/{token}` додава нов ред.
+**Првата потврда е `attestation_status=valid`. Подоцнежно скенирање со изменет фајл додава нов ред `invalid`, стариот ред останува.**
+
+- `id` bigint PK. Пример: `15`.
+- `document_id` uuid FK → `documents.id`, cascade delete. Пример: UUID на `договор.pdf`.
+- `verification_event_id` bigint FK nullable → `verification_events.id`. Пример: NULL при првата потврда на upload; пополнето кога потврдата доаѓа од скенирање.
+- `attestation_status` varchar(16) not null. Пример: `valid` или `invalid`.
+- `attestation_checked_at` timestamptz not null. Пример: `2026-12-12 21:09:05+01`.
+- `result` jsonb not null. Пример: `{ "signature_valid": true, "hash_match": true, "cert_trusted": true, "cert_not_expired_at_signing": true, "cert_not_revoked": true, "revocation_method": "ocsp", "tsa_subject": "CN=FreeTSA" }`.
+- `created_at` timestamptz. Пример: истото време како проверката.
+
+Индекс: (`document_id`, `attestation_checked_at` desc), за verify страницата да го земе последниот резултат.
+**Последното скенирање е првиот ред од тој индекс.**
+
+MinIO (не е SQL): bucket `docuqr`, приватен. Еден документ има три приватни објекти.
+**PDF: `documents/2026/12/<uuid>.pdf`, content-type `application/pdf`. Печат: `timestamps/2026/12/<uuid>.tsr`, content-type `application/timestamp-reply`. Синџир: `timestamps/2026/12/<uuid>-chain.pem`, content-type `application/x-pem-file`.**
+
+- Оригиналот останува на `documents.storage_key`. Пример: `documents/2026/12/<uuid>.pdf`.
+- `.tsr` е на `document_timestamps.tsr_storage_key`. Пример: истиот UUID, друга патека и наставка.
+- CA/TSA синџирот е на `document_timestamps.cert_chain_storage_key`. Пример: PEM со сертификатот на TSA и издавачот, зачуван во моментот на печатот за подоцнежна проверка.
+
+Трансакција при прикачување: SHA-256, `.tsq` кон TSA, па `put` на PDF, `.tsr` и синџирот, па ред во `documents` и `document_timestamps`, па прва атестација. Ако базата падне, се бришат трите објекти. Ако TSA или MinIO падне, нема ред.
+**Неуспешен `INSERT` повикува `Storage::disk('s3')->delete()` за PDF, `.tsr` и `-chain.pem`.**
+
+Docker: PHP сликата има `openssl` и CA bundle (`ca-certificates`). Laravel ги вика `openssl ts -query` и `openssl ts -verify` во контејнерот. TSA не е сервис во Compose.
+**`openssl version` во `app` контејнерот печати верзија. `TSA_URL` и `TSA_TIMEOUT` доаѓаат од `.env`. Пример за развој: `TSA_URL=https://freetsa.org/tsr`.**
 
 ## 3. Дијаграми на тек
 
@@ -171,15 +245,17 @@ MinIO (не е SQL): bucket `docuqr`, приватен, path = `storage_key`.
 flowchart LR
   browser[Прелистувач]
   nginx[Nginx]
-  app[Laravel_PHP_FPM]
+  app[Laravel_PHP_FPM_openssl]
   db[(PostgreSQL)]
   minio[MinIO_bucket_docuqr]
+  tsa[TSA_RFC3161]
   browser --> nginx --> app
   app --> db
   app --> minio
+  app --> tsa
 ```
 
-**Прелистувачот никогаш не зборува директно со PostgreSQL или со MinIO.**
+**Прелистувачот никогаш не зборува директно со PostgreSQL, MinIO или TSA.**
 
 Прикачување:
 
@@ -187,16 +263,22 @@ flowchart LR
 sequenceDiagram
   participant Client
   participant Laravel
+  participant TSA
   participant MinIO
   participant Postgres
   Client->>Laravel: POST file
   Laravel->>Laravel: MIME size и SHA256
-  Laravel->>MinIO: put storage_key
-  Laravel->>Postgres: insert documents
-  Laravel->>Client: id sha256 created_at
+  Laravel->>Laravel: openssl ts query .tsq
+  Laravel->>TSA: Time-Stamp Query
+  TSA->>Laravel: .tsr
+  Laravel->>MinIO: put PDF tsr и cert chain
+  Laravel->>Postgres: documents и document_timestamps
+  Laravel->>Laravel: openssl ts verify и CRL/OCSP
+  Laravel->>Postgres: document_attestations
+  Laravel->>Client: id sha256 tsa_timestamp attestation_status
 ```
 
-**Одговорот 201 носи `id`, `sha256_hash` и `created_at`, без `token` и без `storage_key`.**
+**Одговорот 201 носи `id`, `sha256_hash`, `created_at`, `tsa_timestamp` и `attestation_status`. Не носи `token`, `storage_key` ни `tsr_storage_key`.**
 
 Генерирање и споделување на QR:
 
@@ -227,9 +309,10 @@ sequenceDiagram
     Laravel->>Postgres: verification_events
     Laravel->>Scanner: 404
   else token found
-    Laravel->>MinIO: stream и повторно SHA256
-    Laravel->>Postgres: integrity_ok и event
-    Laravel->>Scanner: метаподатоци и линк за преземање
+    Laravel->>MinIO: PDF .tsr и cert chain
+    Laravel->>Laravel: SHA256 openssl ts verify CRL/OCSP
+    Laravel->>Postgres: integrity_ok event и attestation
+    Laravel->>Scanner: документ печат и потврда
   end
 ```
 
@@ -240,13 +323,13 @@ sequenceDiagram
 - `GET /users` — само `admin`. Пример: табела со име, email, улога.
 - `POST /users` — само `admin`, креирање. Пример: Бојан со `role=user`.
 - `GET /users/{user}`, `PUT /users/{user}`, `DELETE /users/{user}` — само `admin`. Пример: измена на улога или бришење. `user` добива 403. Последниот `admin` не се брише.
-- `GET /documents/{document}` — auth. Пример: хеш и timestamp. Без `token` има копчиња „Генерирај QR“ и „Сподели линк“. Со `token` има QR, URL и „Копирај линк“.
+- `GET /documents/{document}` — auth. Пример: хеш, `created_at`, `tsa_timestamp` и последен `attestation_status`. Без `token` има копчиња „Генерирај QR“ и „Сподели линк“. Со `token` има QR, URL и „Копирај линк“.
 - `POST /documents/{document}/qr` — auth. Го создава `token` еднаш. Истото важи и за „Сподели линк“. Пример: втор повик го враќа истиот URL.
 - `GET /documents/{document}/qr` — auth, SVG, само ако `token` постои. Пример: преземен фајл за прилог, не слика од екран.
 - `GET /documents/{document}/file` — auth. Пример: преземање од архивата без QR.
-- `GET /verify/{token}` — јавно, throttle. Пример: страница по отворен линк или по скенирање.
-- `GET /files/{token}` — throttle, само ако `token` постои. Пример: стрим на PDF.
-- `GET /api/verify/{token}` — јавен JSON, throttle. Пример: `{ "sha256_hash": "...", "integrity_ok": true, "created_at": "..." }`.
+- `GET /verify/{token}` — јавно, throttle. Пример: страница по отворен линк или по скенирање. Покажува документ, SHA-256, `tsa_timestamp`, статус на RFC 3161 печатот и резултат од атестацијата на сертификатот.
+- `GET /files/{token}` — throttle, само ако `token` постои. Пример: стрим на PDF. `.tsr` и сертификатскиот синџир не се јавни URL-и.
+- `GET /api/verify/{token}` — јавен JSON, throttle. Пример: `{ "sha256_hash": "...", "integrity_ok": true, "created_at": "...", "tsa_timestamp": "...", "attestation_status": "valid" }`.
 
 ## 4. Објаснување по линија на клучниот тек
 
@@ -257,16 +340,22 @@ sequenceDiagram
 3. Валидација: `file` required, mimes `pdf,png,jpg,jpeg`, max 20480 KB; Пример: PDF поминува; ZIP добива 422.
 4. Се генерира UUID за `id` и за името во bucket. `token` останува NULL. Пример: истиот UUID во PK и во `storage_key`. Документот сè уште нема јавен линк.
 5. `hash_file('sha256', $tmp)` пред upload. Пример: хешот е од локалниот temp фајл што PHP го примил.
-6. `Storage::disk('s3')->put($key, fopen(...), visibility private + ContentType)`. Пример: објектот не е `public-read`.
-7. `Document::create([...])` во трансакција по успешен put. Пример: `created_at=now()`, `token=null`.
-8. Ако `create` фрли исклучок, `delete` на клучот. Пример: неуспешен `INSERT` го чисти MinIO.
-9. Одговорот носи `id`, `sha256_hash`, `created_at`. Не носи `token` ни `storage_key`. Пример: новоприкачен документ нема `verify_url`.
-10. Отворен документ без `token` покажува „Генерирај QR“ и „Сподели линк“. Пример: Ана го гледа хешот и timestamp, без QR слика.
-11. `POST /documents/{id}/qr` или „Сподели линк“ запишува token еднаш и ја проверува уникатноста (до 3 обиди). Пример: втор клик го враќа истиот `qR8k2mN0xY7...`. Споделувањето на линкот работи и без QR слика.
-12. Страницата покажува QR SVG, URL и „Копирај линк“. SVG може да се преземе како фајл. Сликата не се чува во база. Пример: Ана го копира линкот во порака;
-13. Verify го бара редот `where token = ?`. Пример: погрешен токен → 404 страница „Документот не е пронајден“ и event `not_found` без `document_id`.
-14. Се пишува `verification_events`. Пример: секое отворање на линкот е нов ред за аудит, документот не се дуплира. Картичката „Скенирани со QR код“ брои уникатни документи со барем едно успешно скенирање (`outcome=found`). Ако `договор.pdf` е скениран двапати, картичката покажува `1`, не `2`.
-15. Преземањето праќа `Content-Disposition: attachment` и не го кешира како јавен CDN. Пример: име на фајл `договор.pdf`. Најавен корисник го зема преку `/documents/{id}/file` и кога QR не постои.
+6. `openssl ts -query -data <фајл> -sha256 -cert` прави `.tsq`. Пример: барањето го носи хешот `a1b2...`, не целиот PDF.
+7. Laravel го праќа `.tsq` со `Content-Type: application/timestamp-query` на `TSA_URL`. Пример: FreeTSA локално, DigiCert кога `.env` се смени. TSA враќа `.tsr`.
+8. Од `.tsr` се читаат `tsa_timestamp` и сертификатскиот синџир. Пример: PEM синџирот се чува за подоцнежна атестација, не се презема одново од TSA при секое скенирање.
+9. `Storage::disk('s3')->put` за PDF, `.tsr` и `-chain.pem`, сите private. Пример: ниту еден од трите објекти не е `public-read`.
+10. `Document::create([...])` и ред во `document_timestamps` по успешните put. Пример: `created_at=now()`, `token=null`, `tsa_timestamp` е времето од TSA.
+11. `openssl ts -verify` го проверува потписот и дека отпечатокот во `.tsr` е SHA-256 на фајлот. Потоа се проверува дали сертификатот е од доверлив CA, не е истечен во моментот на потпишување и не е отповикан преку CRL или OCSP. Пример: успех пишува `document_attestations.attestation_status=valid` и JSON со `signature_valid`, `hash_match`, `cert_trusted`, `cert_not_revoked`.
+12. Ако TSA, MinIO, insert или атестацијата на upload фрлат исклучок, се бришат веќе запишаните објекти и нема ред. Пример: неуспешен `INSERT` го чисти PDF, `.tsr` и синџирот.
+13. Одговорот носи `id`, `sha256_hash`, `created_at`, `tsa_timestamp`, `attestation_status`. Не носи `token` ни клучеви од MinIO. Пример: новоприкачен документ нема `verify_url`.
+14. Отворен документ без `token` покажува „Генерирај QR“ и „Сподели линк“, плус хеш, TSA време и последна потврда. Пример: Ана гледа `valid`, без QR слика.
+15. `POST /documents/{id}/qr` или „Сподели линк“ запишува token еднаш и ја проверува уникатноста (до 3 обиди). Пример: втор клик го враќа истиот `qR8k2mN0xY7...`. Споделувањето на линкот работи и без QR слика.
+16. Страницата покажува QR SVG, URL и „Копирај линк“. SVG може да се преземе како фајл. Сликата не се чува во база. Пример: Ана го копира линкот во порака.
+17. Verify го бара редот `where token = ?`. Пример: погрешен токен → 404 страница „Документот не е пронајден“ и event `not_found` без `document_id`.
+18. При пронајден token Laravel повторно го чита PDF-от, `.tsr` и синџирот од MinIO, го бројува SHA-256 и ја повторува атестацијата. Пример: непроменет `договор.pdf` дава `integrity_ok=true` и нов ред `attestation_status=valid`.
+19. Се пишува `verification_events`, а атестацијата се врзува преку `verification_event_id`. Пример: секое отворање на линкот е нов ред за аудит, документот не се дуплира. Картичката „Скенирани со QR код“ брои уникатни документи со барем едно успешно скенирање (`outcome=found`). Ако `договор.pdf` е скениран двапати, картичката покажува `1`, не `2`.
+20. Страницата `/verify/{token}` го покажува документот, хешот, `tsa_timestamp`, дали RFC 3161 потписот е валиден и дали сертификатот поминал атестација. Пример: посетителот гледа „Потврдата е валидна“ или „Потврдата не е валидна“, со времето на проверката.
+21. Преземањето праќа `Content-Disposition: attachment` и не го кешира како јавен CDN. Пример: име на фајл `договор.pdf`. Најавен корисник го зема преку `/documents/{id}/file` и кога QR не постои. `.tsr` не се отвора како јавен линк.
 
 ## 5. Dashboard и Charts за архивата на документи
 
@@ -283,7 +372,7 @@ sequenceDiagram
 **Колку документи имаат token. Колку уникатни документи се скенирани со QR код. Исходи `found` и `not_found`. Последните скенирања без да се печати самиот token. Повторно скенирање на истиот документ не го зголемува бројот на уникатни скенирани документи.**
 
 `/index4` — интегритет и сервиси.
-**Колку документи имаат `integrity_ok=true`, `false` или уште непроверени. Статус на Laravel, PostgreSQL и MinIO. Последни проверки на SHA-256.**
+**Колку документи имаат `integrity_ok=true`, `false` или уште непроверени. Колку последни атестации се `valid` и `invalid`. Статус на Laravel, PostgreSQL и MinIO. Последни проверки на SHA-256 и на RFC 3161 печатот.**
 
 `/chartjs` — картички со графици на архивата.
 **Столбови за прикачувања по ден, удел на типови фајлови, покриеност со QR и исходи од верификација.**
@@ -296,3 +385,32 @@ sequenceDiagram
 
 Сите седум страници бараат најава. `admin` и `user` ги гледаат истите бројки, бидејќи архивата е заедничка.
 **Бојан со `role=user` го отвора `/index3` и ги гледа верификациите. Нема посебна sales статистика.**
+
+## 6. Тикети за RFC 3161 и атестација
+
+Еден тикет е една работа. UI, каде што има, се зема од `gentelella/` без измени во тој директориум.
+
+1. OpenSSL и CA bundle во PHP контејнерот. `openssl ts` работи во `app`.
+2. `.env`: `TSA_URL` и `TSA_TIMEOUT`, со пример за FreeTSA и можност за замена со DigiCert.
+3. Миграција `document_timestamps`.
+4. Миграција `document_attestations` со `result` jsonb.
+5. Генерирање `.tsq` од SHA-256 на прикачениот фајл.
+6. Праќање на `.tsq` до TSA и прием на `.tsr`.
+7. Запис на `.tsr` и сертификатскиот синџир во приватниот bucket.
+8. Запис на метаподатоците во `document_timestamps`.
+9. Компензација: неуспех брише PDF, `.tsr` и синџир и не остава ред.
+10. Атестација по upload: потпис, совпаѓање на хеш, доверлив CA, рок и CRL/OCSP.
+11. Запис на првата потврда во `document_attestations`.
+12. Повторена атестација при `GET /verify/{token}`.
+13. Verify страницата го прикажува статусот на печатот и потврдата.
+14. `GET /api/verify/{token}` ги враќа `tsa_timestamp` и `attestation_status`.
+
+## Променети секции
+
+- Вовед и todos: RFC 3161, TSA и атестација.
+- 1. Решение: печат, `.env` TSA и потврда на сертификатот.
+- 2. Складирање во база: `document_timestamps`, `document_attestations`, MinIO патеки и OpenSSL во Docker.
+- 3. Дијаграми на тек и рути: TSA во upload и verify, нови полиња во одговорот.
+- 4. Објаснување по линија: `.tsq`, `.tsr`, атестација и приказ на `/verify/{token}`.
+- 5. Dashboard: броеви за валидна и невалидна атестација.
+- 6. Тикети за RFC 3161 и атестација.
